@@ -53,6 +53,9 @@ describe('useInitializeUIState', () => {
       selectedColumns: ['metrics.m2'],
       columnOrder: ['metrics.m2', 'metrics.m1'],
       columnWidths: { 'metrics.m2': 250 },
+      chartViewSelectedColumns: ['metrics.m1'],
+      chartViewColumnOrder: ['attributes.`Run Name`', 'metrics.m1'],
+      chartViewColumnWidths: { 'metrics.m1': 140 },
     };
     jest.mocked(loadExperimentViewState).mockImplementation(() => persistedState);
     const { result } = renderParametrizedHook();
@@ -64,6 +67,9 @@ describe('useInitializeUIState', () => {
       selectedColumns: ['metrics.m2'],
       columnOrder: ['metrics.m2', 'metrics.m1'],
       columnWidths: { 'metrics.m2': 250 },
+      chartViewSelectedColumns: ['metrics.m1'],
+      chartViewColumnOrder: ['attributes.`Run Name`', 'metrics.m1'],
+      chartViewColumnWidths: { 'metrics.m1': 140 },
     });
   });
 
@@ -77,6 +83,9 @@ describe('useInitializeUIState', () => {
       selectedColumns: ['metrics.m2'],
       columnOrder: [],
       columnWidths: {},
+      chartViewSelectedColumns: [],
+      chartViewColumnOrder: [],
+      chartViewColumnWidths: {},
       viewMaximized: true,
       runsExpanded: { run_2: true },
       runsHidden: ['run_3'],
@@ -109,6 +118,9 @@ describe('useInitializeUIState', () => {
       selectedColumns: ['metrics.m2'],
       columnOrder: [],
       columnWidths: {},
+      chartViewSelectedColumns: [],
+      chartViewColumnOrder: [],
+      chartViewColumnWidths: {},
       viewMaximized: false,
       runsExpanded: { run_4: true },
       runsHidden: ['run_3'],

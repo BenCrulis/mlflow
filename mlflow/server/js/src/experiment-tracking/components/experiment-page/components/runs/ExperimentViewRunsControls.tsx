@@ -69,6 +69,7 @@ export const ExperimentViewRunsControls = React.memo(
     const updateUIState = useUpdateExperimentViewUIState();
 
     const isComparingRuns = compareRunsMode !== 'TABLE';
+    const isChartView = compareRunsMode === 'CHART';
     const isEvaluationMode = compareRunsMode === 'ARTIFACT';
 
     const { theme } = useDesignSystemTheme();
@@ -146,13 +147,14 @@ export const ExperimentViewRunsControls = React.memo(
                   paramKeys={filteredParamKeys}
                 />
 
-                {!isComparingRuns && (
+                {!isEvaluationMode && (
                   <ExperimentViewRunsColumnSelector
                     columnSelectorVisible={viewState.columnSelectorVisible}
                     onChangeColumnSelectorVisible={changeColumnSelectorVisible}
                     runsData={runsData}
-                    selectedColumns={uiState.selectedColumns}
+                    selectedColumns={isChartView ? uiState.chartViewSelectedColumns : uiState.selectedColumns}
                     onResetColumns={onResetColumns}
+                    isChartView={isChartView}
                   />
                 )}
 

@@ -55,7 +55,7 @@ const RESIZE_GRIP_SIZE = 16;
 /**
  * Returns all usable attribute columns basing on view mode and enabled flagged features
  */
-const getAttributeColumns = (isComparing: boolean) => {
+const getAttributeColumns = (isComparing: boolean, isChartView = false) => {
   const result = [
     ATTRIBUTE_COLUMN_LABELS.USER,
     ATTRIBUTE_COLUMN_LABELS.SOURCE,
@@ -69,6 +69,10 @@ const getAttributeColumns = (isComparing: boolean) => {
   }
 
   result.unshift(ATTRIBUTE_COLUMN_LABELS.DATASET);
+
+  if (isChartView) {
+    result.unshift(ATTRIBUTE_COLUMN_LABELS.DATE, ATTRIBUTE_COLUMN_LABELS.DURATION);
+  }
 
   return result;
 };
@@ -108,6 +112,7 @@ export interface ExperimentViewRunsColumnSelectorProps {
   onChangeColumnSelectorVisible: (value: boolean) => void;
   selectedColumns: string[];
   onResetColumns: () => void;
+  isChartView?: boolean;
 }
 
 /**
@@ -121,6 +126,7 @@ export const ExperimentViewRunsColumnSelector = React.memo(
     onChangeColumnSelectorVisible,
     selectedColumns,
     onResetColumns,
+    isChartView = false,
   }: ExperimentViewRunsColumnSelectorProps) => {
     const updateUIState = useUpdateExperimentViewUIState();
     const experimentIds = useExperimentIds();
@@ -139,16 +145,20 @@ export const ExperimentViewRunsColumnSelector = React.memo(
     const [userPanelSize, setUserPanelSize] = useState<{ width: number; height: number } | null>(null);
 
     // Extract all attribute columns
-    const attributeColumnNames = useMemo(() => getAttributeColumns(experimentIds.length > 1), [experimentIds.length]);
+    const attributeColumnNames = useMemo(
+      () => getAttributeColumns(experimentIds.length > 1, isChartView),
+      [experimentIds.length, isChartView],
+    );
 
     const setCheckedColumns = useCallback(
       (updateFn: (existingCheckedColumns: string[]) => string[]) =>
         updateUIState((facets: ExperimentPageUIState) => {
-          const newColumns = updateFn(facets.selectedColumns);
+          const field = isChartView ? 'chartViewSelectedColumns' : 'selectedColumns';
+          const newColumns = updateFn(facets[field]);
           const uniqueNewColumns = Array.from(new Set(newColumns));
-          return { ...facets, selectedColumns: uniqueNewColumns };
+          return { ...facets, [field]: uniqueNewColumns };
         }),
-      [updateUIState],
+      [updateUIState, isChartView],
     );
 
     // Extract unique list of tags

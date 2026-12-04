@@ -248,15 +248,25 @@ export const ExperimentViewRuns = React.memo((props: ExperimentViewRunsProps) =>
   // "Reset to defaults" can imperatively reset ag-grid's column state.
   const columnApiRef = useRef<ColumnApi | null>(null);
   const updateUIState = useUpdateExperimentViewUIState();
+  const isChartView = compareRunsMode === 'CHART';
   const resetColumns = useCallback(() => {
-    updateUIState((state) => ({
-      ...state,
-      selectedColumns: getDefaultSelectedColumns(),
-      columnOrder: [],
-      columnWidths: {},
-    }));
+    updateUIState((state) =>
+      isChartView
+        ? {
+            ...state,
+            chartViewSelectedColumns: [],
+            chartViewColumnOrder: [],
+            chartViewColumnWidths: {},
+          }
+        : {
+            ...state,
+            selectedColumns: getDefaultSelectedColumns(),
+            columnOrder: [],
+            columnWidths: {},
+          },
+    );
     columnApiRef.current?.resetColumnState();
-  }, [updateUIState]);
+  }, [updateUIState, isChartView]);
 
   const tableElement =
     requestError instanceof Error && !isLoadingRuns ? (

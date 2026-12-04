@@ -152,6 +152,7 @@ export interface UseRunsColumnDefinitionsParams {
   tagKeyList: string[];
   columnApi?: ColumnApi;
   isComparingRuns?: boolean;
+  isChartView?: boolean;
   onDatasetSelected?: (dataset: RunDatasetWithTags, run: RunRowType) => void;
   expandRows?: boolean;
   allRunsHidden?: boolean;
@@ -165,7 +166,7 @@ export interface UseRunsColumnDefinitionsParams {
  * - when comparing experiments (ADJUSTABLE_ATTRIBUTE_COLUMNS)
  */
 
-export const getAdjustableAttributeColumns = (isComparingExperiments = false) => {
+export const getAdjustableAttributeColumns = (isComparingExperiments = false, isChartView = false) => {
   const result = [
     ATTRIBUTE_COLUMN_LABELS.USER,
     ATTRIBUTE_COLUMN_LABELS.SOURCE,
@@ -174,6 +175,10 @@ export const getAdjustableAttributeColumns = (isComparingExperiments = false) =>
     ATTRIBUTE_COLUMN_LABELS.DATASET,
     ATTRIBUTE_COLUMN_LABELS.DESCRIPTION,
   ];
+
+  if (isChartView) {
+    result.unshift(ATTRIBUTE_COLUMN_LABELS.DATE, ATTRIBUTE_COLUMN_LABELS.DURATION);
+  }
 
   if (isComparingExperiments) {
     result.push(ATTRIBUTE_COLUMN_LABELS.EXPERIMENT_NAME);
@@ -244,6 +249,7 @@ export const useRunsColumnDefinitions = ({
   columnApi,
   onDatasetSelected,
   isComparingRuns,
+  isChartView = false,
   expandRows,
   runsHiddenMode,
 }: UseRunsColumnDefinitionsParams) => {
@@ -286,7 +292,8 @@ export const useRunsColumnDefinitions = ({
       suppressKeyboardEvent: RowActionsCellRendererSuppressKeyboardEvents,
     });
 
-    const isRunColumnDynamicSized = isComparingRuns;
+    const isComparingWithoutCustomColumns = Boolean(isComparingRuns && !isChartView);
+    const isRunColumnDynamicSized = isComparingWithoutCustomColumns;
 
     // Run name column
     columns.push({
@@ -307,23 +314,23 @@ export const useRunsColumnDefinitions = ({
       },
       initialWidth: isRunColumnDynamicSized ? undefined : RUN_NAME_COLUMN_WIDTH,
       flex: isRunColumnDynamicSized ? 1 : undefined,
-      resizable: !isComparingRuns,
+      resizable: !isComparingWithoutCustomColumns,
       // Always-visible anchor column: allow resize but lock its position.
       suppressMovable: true,
       suppressKeyboardEvent: defaultKeyboardNavigationSuppressor,
     });
 
-    // If we are only comparing runs, that's it - we cut off the list after the run name column.
-    // This behavior might be revisited and changed later.
-    if (isComparingRuns) {
+    // If we are comparing runs in non-chart mode (e.g. artifact evaluation), cut off after the run name column.
+    if (isComparingWithoutCustomColumns) {
       return columns;
     }
 
     // Date and expander selection column
     columns.push({
       headerName: ATTRIBUTE_COLUMN_LABELS.DATE,
+      colId: isChartView ? makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.DATE) : undefined,
       headerTooltip: ATTRIBUTE_COLUMN_SORT_KEY.DATE,
-      pinned: usingCompactViewport ? undefined : 'left',
+      pinned: usingCompactViewport || isChartView ? undefined : 'left',
       sortable: true,
       field: 'runDateAndNestInfo',
       cellRenderer: 'DateCellRenderer',
@@ -336,8 +343,9 @@ export const useRunsColumnDefinitions = ({
         'is-ordered-by': cellClassIsOrderedBy,
       },
       initialWidth: 150,
-      // Always-visible anchor column: allow resize but lock its position.
-      suppressMovable: true,
+      initialHide: isChartView,
+      // Always-visible anchor column in table view; movable & toggleable in chart view.
+      suppressMovable: !isChartView,
     });
 
     // Datasets column - guarded by a feature flag
@@ -351,14 +359,17 @@ export const useRunsColumnDefinitions = ({
       cellRendererParams: { onDatasetSelected, expandRows },
       cellClass: 'is-multiline-cell',
       initialWidth: 300,
+      initialHide: isChartView,
       suppressKeyboardEvent: DatasetsCellRendererSuppressKeyboardEvents,
     });
 
     // Duration column
     columns.push({
       headerName: ATTRIBUTE_COLUMN_LABELS.DURATION,
+      colId: isChartView ? makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.DURATION) : undefined,
       field: 'duration',
       initialWidth: 80,
+      initialHide: isChartView,
     });
 
     // Experiment name column
@@ -549,6 +560,7 @@ export const useRunsColumnDefinitions = ({
     compareExperiments,
     cumulativeColumns,
     isComparingRuns,
+    isChartView,
     onDatasetSelected,
     expandRows,
     usingCompactViewport,
@@ -556,23 +568,37 @@ export const useRunsColumnDefinitions = ({
 
   const canonicalSortKeys = useMemo(
     () => [
-      ...getAdjustableAttributeColumns(true).map((key) => makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, key)),
+      ...getAdjustableAttributeColumns(true, isChartView).map((key) =>
+        makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, key),
+      ),
       ...cumulativeColumns.paramKeys.map((key) => makeCanonicalSortKey(COLUMN_TYPES.PARAMS, key)),
       ...cumulativeColumns.metricKeys.map((key) => makeCanonicalSortKey(COLUMN_TYPES.METRICS, key)),
       ...cumulativeColumns.tagKeys.map((key) => makeCanonicalSortKey(COLUMN_TYPES.TAGS, key)),
     ],
-    [cumulativeColumns],
+    [cumulativeColumns, isChartView],
   );
 
+  const isComparingWithoutCustomColumns = Boolean(isComparingRuns && !isChartView);
+  const viewModeKey = isComparingWithoutCustomColumns ? 'ARTIFACT' : isChartView ? 'CHART' : 'TABLE';
+  const prevViewModeKeyRef = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (!columnApi || isComparingRuns) {
+    if (!columnApi) {
+      return;
+    }
+    const modeChanged = prevViewModeKeyRef.current !== undefined && prevViewModeKeyRef.current !== viewModeKey;
+    prevViewModeKeyRef.current = viewModeKey;
+    if (modeChanged) {
+      columnApi.resetColumnState();
+    }
+    if (isComparingWithoutCustomColumns) {
       return;
     }
     for (const canonicalKey of canonicalSortKeys) {
       const visible = selectedColumns.includes(canonicalKey);
       columnApi.setColumnVisible(canonicalKey, visible);
     }
-  }, [selectedColumns, columnApi, canonicalSortKeys, isComparingRuns]);
+  }, [selectedColumns, columnApi, canonicalSortKeys, isComparingWithoutCustomColumns, viewModeKey]);
 
   return columnSet;
 };

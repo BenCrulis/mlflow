@@ -222,8 +222,84 @@ describe('ExperimentViewRuns column utils', () => {
       isComparingRuns: true,
     }) as unknown as any[];
 
-    // When comparing runs, we should only have 2 columns (checkbox and run name)
+    // When comparing runs in non-chart mode, we should only have 2 columns (checkbox and run name)
     expect(columnDefinitions?.length).toBe(2);
+  });
+
+  test('it includes resizable Run Name and toggleable columns in chart view', () => {
+    const columnDefinitions = getHookResult({
+      ...MOCK_HOOK_PARAMS,
+      selectedColumns: [makeCanonicalSortKey(COLUMN_TYPES.METRICS, 'metric_1')],
+      isComparingRuns: true,
+      isChartView: true,
+    }) as unknown as (ColDef | ColGroupDef)[];
+
+    const runNameCol = columnDefinitions.find(
+      (col) => (col as ColDef).headerName === ATTRIBUTE_COLUMN_LABELS.RUN_NAME,
+    ) as ColDef;
+    expect(runNameCol).toBeDefined();
+    expect(runNameCol.resizable).toBe(true);
+    expect(runNameCol.colId).toBe(makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.RUN_NAME));
+
+    const dateCol = columnDefinitions.find(
+      (col) => (col as ColDef).headerName === ATTRIBUTE_COLUMN_LABELS.DATE,
+    ) as ColDef;
+    expect(dateCol).toBeDefined();
+    expect(dateCol.initialHide).toBe(true);
+    expect(dateCol.pinned).toBeUndefined();
+
+    const durationCol = columnDefinitions.find(
+      (col) => (col as ColDef).headerName === ATTRIBUTE_COLUMN_LABELS.DURATION,
+    ) as ColDef;
+    expect(durationCol).toBeDefined();
+    expect(durationCol.initialHide).toBe(true);
+
+    const metricsGroup = columnDefinitions.find((col) => (col as ColGroupDef).groupId === COLUMN_TYPES.METRICS);
+    expect(metricsGroup).toBeDefined();
+  });
+
+  test('resets column state when switching between table and chart view', () => {
+    const mockColumnApi = {
+      setColumnVisible: jest.fn(),
+      resetColumnState: jest.fn(),
+    } as any;
+    const Component = (props: { hookParams: UseRunsColumnDefinitionsParams }) => {
+      useRunsColumnDefinitions(props.hookParams);
+      return null;
+    };
+
+    const wrapper = mount(
+      <Component
+        hookParams={{
+          ...MOCK_HOOK_PARAMS,
+          columnApi: mockColumnApi,
+          isComparingRuns: false,
+          isChartView: false,
+          selectedColumns: [makeCanonicalSortKey(COLUMN_TYPES.METRICS, 'metric_1')],
+        }}
+      />,
+    );
+    expect(mockColumnApi.resetColumnState).not.toHaveBeenCalled();
+
+    wrapper.setProps({
+      hookParams: {
+        ...MOCK_HOOK_PARAMS,
+        columnApi: mockColumnApi,
+        isComparingRuns: true,
+        isChartView: true,
+        selectedColumns: [makeCanonicalSortKey(COLUMN_TYPES.PARAMS, 'param_1')],
+      },
+    });
+
+    expect(mockColumnApi.resetColumnState).toHaveBeenCalledTimes(1);
+    expect(mockColumnApi.setColumnVisible).toHaveBeenCalledWith(
+      makeCanonicalSortKey(COLUMN_TYPES.PARAMS, 'param_1'),
+      true,
+    );
+    expect(mockColumnApi.setColumnVisible).toHaveBeenCalledWith(
+      makeCanonicalSortKey(COLUMN_TYPES.METRICS, 'metric_1'),
+      false,
+    );
   });
 
   test('remembers metric/param/tag keys even if they are not in the newly fetched set', () => {

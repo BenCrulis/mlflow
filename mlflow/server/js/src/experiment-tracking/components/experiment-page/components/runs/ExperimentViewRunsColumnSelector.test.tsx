@@ -35,27 +35,49 @@ describe('ExperimentViewRunsColumnSelector', () => {
     onResetColumns.mockClear();
   });
 
-  const TestBed = ({ initialVisible = false }: { initialVisible?: boolean }) => {
+  const TestBed = ({
+    initialVisible = false,
+    isChartView = false,
+    onUiStateChange,
+  }: {
+    initialVisible?: boolean;
+    isChartView?: boolean;
+    onUiStateChange?: (state: ExperimentPageUIState) => void;
+  }) => {
     const [visible, setVisible] = useState(initialVisible);
     const [uiState, setUiState] = useState<ExperimentPageUIState>(() => ({
       ...createExperimentPageUIState(),
-      selectedColumns: [],
+      selectedColumns: ['attributes.`Source`'],
+      chartViewSelectedColumns: [],
     }));
 
+    const handleSetUiState: React.Dispatch<React.SetStateAction<ExperimentPageUIState>> = (updater) => {
+      setUiState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        onUiStateChange?.(next);
+        return next;
+      });
+    };
+
     return (
-      <ExperimentPageUIStateContextProvider setUIState={setUiState}>
+      <ExperimentPageUIStateContextProvider setUIState={handleSetUiState}>
         <ExperimentViewRunsColumnSelector
           columnSelectorVisible={visible}
           onChangeColumnSelectorVisible={setVisible}
           runsData={MOCK_RUNS_DATA}
-          selectedColumns={uiState.selectedColumns}
+          selectedColumns={isChartView ? uiState.chartViewSelectedColumns : uiState.selectedColumns}
           onResetColumns={onResetColumns}
+          isChartView={isChartView}
         />
       </ExperimentPageUIStateContextProvider>
     );
   };
 
-  const renderComponent = (props?: { initialVisible?: boolean }) =>
+  const renderComponent = (props?: {
+    initialVisible?: boolean;
+    isChartView?: boolean;
+    onUiStateChange?: (state: ExperimentPageUIState) => void;
+  }) =>
     render(<TestBed {...props} />, {
       wrapper: ({ children }) => (
         <MemoryRouter initialEntries={['/experiments/123']}>
@@ -183,6 +205,29 @@ describe('ExperimentViewRunsColumnSelector', () => {
     expect(panel.style.height).toBe('');
     expect(list).toHaveStyle({ maxHeight: '480px' });
     expect(panel).toHaveStyle({ resize: 'both', width: '400px' });
+  });
+
+  it('includes Created and Duration and updates chartViewSelectedColumns independently in Chart View', async () => {
+    const onUiStateChange = jest.fn();
+    renderComponent({ isChartView: true, onUiStateChange });
+
+    await userEvent.click(screen.getByTestId('column-selection-dropdown'));
+
+    const tree = await screen.findByTestId('column-selector-tree');
+    expect(tree.textContent).toContain('Created');
+    expect(tree.textContent).toContain('Duration');
+
+    const accuracyNode = within(tree).getByTitle('accuracy');
+    await userEvent.click(accuracyNode);
+
+    await waitFor(() => {
+      expect(onUiStateChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chartViewSelectedColumns: ['metrics.`accuracy`'],
+          selectedColumns: ['attributes.`Source`'],
+        }),
+      );
+    });
   });
 
   it('disables resizing on small (xs) viewports', async () => {

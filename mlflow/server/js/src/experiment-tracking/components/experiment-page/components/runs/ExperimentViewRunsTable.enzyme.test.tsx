@@ -47,6 +47,8 @@ const mockGridApi = {
   hideOverlay: jest.fn(),
   setRowData: jest.fn(),
   resetRowHeights: jest.fn(),
+  deselectAll: jest.fn(),
+  sizeColumnsToFit: jest.fn(),
 };
 
 const mockColumnApi: any = {
@@ -93,6 +95,8 @@ describe('ExperimentViewRunsTable', () => {
   });
 
   beforeEach(() => {
+    mockGridApi.deselectAll.mockClear();
+    mockGridApi.sizeColumnsToFit.mockClear();
     mockColumnApi.getAllGridColumns.mockReturnValue([]);
     mockColumnApi.getAllDisplayedColumns.mockReturnValue([]);
     mockColumnApi.getColumnState.mockReturnValue([]);
@@ -479,6 +483,63 @@ describe('ExperimentViewRunsTable', () => {
     test('does not apply column state when nothing has been persisted', () => {
       createWrapper({ uiState: createExperimentPageUIState() });
       expect(mockColumnApi.applyColumnState).not.toHaveBeenCalled();
+    });
+
+    test('persists chartViewColumnOrder and chartViewColumnWidths independently in Chart View', () => {
+      const setUIState = jest.fn();
+      mockColumnApi.getAllDisplayedColumns.mockReturnValue([mockColumn('a'), mockColumn('b')]);
+      mockColumnApi.getColumnState.mockReturnValue([
+        { colId: 'b', width: 140 },
+        { colId: 'a', width: 110 },
+      ]);
+
+      createWrapperWithUIStateSpy(setUIState, { compareRunsMode: 'CHART' });
+      setUIState.mockClear();
+
+      mockAgGridProps.current.onColumnResized({ columnApi: mockColumnApi, source: 'uiColumnResized', finished: true });
+      jest.advanceTimersByTime(250);
+
+      expect(setUIState).toHaveBeenCalledTimes(1);
+      const next = (setUIState.mock.calls[0][0] as (s: any) => any)({
+        columnOrder: ['table-col'],
+        columnWidths: { 'table-col': 180 },
+        chartViewColumnOrder: [],
+        chartViewColumnWidths: {},
+      });
+      expect(next.chartViewColumnOrder).toEqual(['b', 'a']);
+      expect(next.chartViewColumnWidths).toEqual({ b: 140, a: 110 });
+      expect(next.columnOrder).toEqual(['table-col']);
+      expect(next.columnWidths).toEqual({ 'table-col': 180 });
+    });
+
+    test('restores chartViewColumnOrder and chartViewColumnWidths on grid-ready in Chart View', () => {
+      createWrapper({
+        compareRunsMode: 'CHART',
+        uiState: Object.assign(createExperimentPageUIState(), {
+          chartViewSelectedColumns: ['metrics.`val_accuracy`'],
+          chartViewColumnOrder: ['attributes.`Run Name`', 'metrics.`val_accuracy`'],
+          chartViewColumnWidths: { 'metrics.`val_accuracy`': 135 },
+        }),
+      });
+
+      expect(mockColumnApi.applyColumnState).toHaveBeenCalledWith({
+        state: [
+          { colId: 'attributes.`Run Name`', width: undefined },
+          { colId: 'metrics.`val_accuracy`', width: 135 },
+        ],
+        applyOrder: true,
+      });
+    });
+
+    test('skips sizeColumnsToFit in Chart View when custom columns or widths are present', () => {
+      createWrapper({
+        compareRunsMode: 'CHART',
+        uiState: Object.assign(createExperimentPageUIState(), {
+          chartViewSelectedColumns: ['metrics.`val_accuracy`'],
+        }),
+      });
+
+      expect(mockGridApi.sizeColumnsToFit).not.toHaveBeenCalled();
     });
   });
 });

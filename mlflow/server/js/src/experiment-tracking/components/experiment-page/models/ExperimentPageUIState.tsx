@@ -9,6 +9,9 @@ export const EXPERIMENT_PAGE_UI_STATE_FIELDS = [
   'selectedColumns',
   'columnOrder',
   'columnWidths',
+  'chartViewSelectedColumns',
+  'chartViewColumnOrder',
+  'chartViewColumnWidths',
   'runsExpanded',
   'runsPinned',
   'runsHidden',
@@ -123,6 +126,22 @@ export interface ExperimentPageUIState extends ExperimentRunsChartsUIConfigurati
   columnWidths: Record<string, number>;
 
   /**
+   * Currently selected visible columns in Chart View (independent from Table View).
+   */
+  chartViewSelectedColumns: string[];
+
+  /**
+   * Full display order of column ids in Chart View.
+   * If empty, grid keeps its natural columnDefs order.
+   */
+  chartViewColumnOrder: string[];
+
+  /**
+   * Map of column id to persisted pixel width in Chart View.
+   */
+  chartViewColumnWidths: Record<string, number>;
+
+  /**
    * Object mapping run UUIDs (strings) to booleans, where a boolean value of true indicates that
    * a run has been expanded (its child runs are visible).
    */
@@ -188,6 +207,9 @@ export const createExperimentPageUIState = (): ExperimentPageUIState => ({
   selectedColumns: getDefaultSelectedColumns(),
   columnOrder: [],
   columnWidths: {},
+  chartViewSelectedColumns: [],
+  chartViewColumnOrder: [],
+  chartViewColumnWidths: {},
   runsExpanded: {},
   runsPinned: [],
   runsHidden: [],

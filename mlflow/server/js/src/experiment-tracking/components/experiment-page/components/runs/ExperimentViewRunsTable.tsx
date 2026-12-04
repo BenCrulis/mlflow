@@ -61,10 +61,9 @@ const LARGE_COLUMN_COUNT_THRESHOLD = 1000; // Threshold to determine if we shoul
 
 // Pinned-left anchors that must stay leftmost, in restore order: Run Name, then Created
 // (`runDateAndNestInfo` is the Created column's colId).
-const LEADING_ANCHOR_COLUMN_IDS = [
-  makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.RUN_NAME),
-  'runDateAndNestInfo',
-];
+const RUN_NAME_COLUMN_ID = makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.RUN_NAME);
+const LEADING_ANCHOR_COLUMN_IDS = [RUN_NAME_COLUMN_ID, 'runDateAndNestInfo'];
+const CHART_VIEW_LEADING_ANCHOR_COLUMN_IDS = [RUN_NAME_COLUMN_ID];
 
 export interface ExperimentViewRunsTableProps {
   /**
@@ -128,12 +127,24 @@ export const ExperimentViewRunsTable = React.memo(
     const {
       // Get relevant column and run info from persisted UI state
       selectedColumns,
+      chartViewSelectedColumns = [],
+      columnOrder = [],
+      columnWidths = {},
+      chartViewColumnOrder = [],
+      chartViewColumnWidths = {},
       runsPinned,
       runsHidden,
       runListHidden,
     } = uiState;
 
     const isComparingRuns = compareRunsMode !== 'TABLE';
+    const isChartView = compareRunsMode === 'CHART';
+    const isArtifactView = compareRunsMode === 'ARTIFACT';
+    const supportsCustomColumns = !isArtifactView;
+
+    const activeSelectedColumns = isChartView ? chartViewSelectedColumns : selectedColumns;
+    const activeColumnOrder = isChartView ? chartViewColumnOrder : columnOrder;
+    const activeColumnWidths = isChartView ? chartViewColumnWidths : columnWidths;
 
     // Determine if we should optimize by filtering columns based on count
     const shouldOptimize = useMemo(() => {
@@ -147,12 +158,12 @@ export const ExperimentViewRunsTable = React.memo(
 
     // Conditionally filter keys only when there are more than 1000 metrics+params+tags
     const { filteredMetricKeyList, filteredParamKeyList, filteredTagsList } = useMemo(() => {
-      if (shouldOptimize && !isComparingRuns) {
+      if (shouldOptimize && supportsCustomColumns) {
         const filteredMetricKeyList: string[] = [];
         const filteredParamKeyList: string[] = [];
         const filteredTagsList: any[] = [];
 
-        for (const column of selectedColumns) {
+        for (const column of activeSelectedColumns) {
           if (column.startsWith(COLUMN_TYPES.METRICS)) {
             filteredMetricKeyList.push(extractCanonicalSortKey(column, COLUMN_TYPES.METRICS));
           } else if (column.startsWith(COLUMN_TYPES.PARAMS)) {
@@ -180,7 +191,7 @@ export const ExperimentViewRunsTable = React.memo(
         filteredParamKeyList: paramKeyList,
         filteredTagsList: tagsList,
       };
-    }, [selectedColumns, shouldOptimize, isComparingRuns, metricKeyList, paramKeyList, tagsList]);
+    }, [activeSelectedColumns, shouldOptimize, supportsCustomColumns, metricKeyList, paramKeyList, tagsList]);
 
     const [gridApi, setGridApi] = useState<GridApi>();
     const [columnApi, setColumnApi] = useState<ColumnApi>();
@@ -240,7 +251,7 @@ export const ExperimentViewRunsTable = React.memo(
     const usingCustomVisibility = shouldUseRunRowsVisibilityMap() && !isEmpty(uiState.runsVisibilityMap);
 
     const columnDefs = useRunsColumnDefinitions({
-      selectedColumns,
+      selectedColumns: activeSelectedColumns,
       onExpand: toggleRowExpanded,
       compareExperiments: experiments.length > 1,
       onTogglePin: togglePinnedRow,
@@ -250,16 +261,18 @@ export const ExperimentViewRunsTable = React.memo(
       tagKeyList: filteredTagKeys,
       columnApi,
       isComparingRuns,
+      isChartView,
       onDatasetSelected,
       expandRows,
       runsHiddenMode: uiState.runsHiddenMode,
     });
 
     // Persistable colIds = the columns currently shown in the grid — the always-on
-    // columns (Run Name, Created, Duration) plus the user's selected columns, in
-    // display order. Excludes the selection checkbox and any hidden columns, so we
-    // only persist what's actually on screen. Re-derived on visibility changes
-    // (selectedColumns) since columnDefs alone doesn't reflect show/hide.
+    // columns (Run Name, plus Created and Duration in table view) plus the user's
+    // selected columns, in display order. Excludes the selection checkbox and any
+    // hidden columns, so we only persist what's actually on screen. Re-derived on
+    // visibility changes (activeSelectedColumns) since columnDefs alone doesn't
+    // reflect show/hide.
     const [allColumns, setAllColumns] = useState<string[]>([]);
     useEffect(() => {
       if (!columnApi) {
@@ -270,28 +283,35 @@ export const ExperimentViewRunsTable = React.memo(
         .map((column) => column.getColId())
         .filter((id): id is string => Boolean(id));
       setAllColumns((prev) => (isEqual(prev, ids) ? prev : ids));
-    }, [columnApi, columnDefs, selectedColumns, isComparingRuns]);
+    }, [columnApi, columnDefs, activeSelectedColumns, compareRunsMode]);
 
     // Column order + width persist via uiState, riding the existing localStorage
-    // and share path. Visibility stays on the separate `selectedColumns` path.
+    // and share path. Visibility stays on the separate `selectedColumns` /
+    // `chartViewSelectedColumns` path.
     //
     // The debounce owns a live timer, so it must be one stable instance — held in
-    // a ref, built once. allColumns is read through a ref so a column toggle can't
-    // rebuild the debounce and cancel an in-flight drag capture. updateUIState is a
-    // stable setter, so depending on it doesn't cause a rebuild.
+    // a ref, built once per view mode. allColumns is read through a ref so a column
+    // toggle can't rebuild the debounce and cancel an in-flight drag capture.
     const allColumnsRef = useRef(allColumns);
     allColumnsRef.current = allColumns;
 
     const captureColumnStateRef = useRef<((api: ColumnApi) => void) & { cancel(): void }>();
     useEffect(() => {
       const fn = debounce((api: ColumnApi) => {
-        const { columnOrder, columnWidths } = columnStateToPrefs(api.getColumnState(), allColumnsRef.current);
-        updateUIState((state: ExperimentPageUIState) => ({ ...state, columnOrder, columnWidths }));
+        const { columnOrder: nextOrder, columnWidths: nextWidths } = columnStateToPrefs(
+          api.getColumnState(),
+          allColumnsRef.current,
+        );
+        updateUIState((state: ExperimentPageUIState) =>
+          isChartView
+            ? { ...state, chartViewColumnOrder: nextOrder, chartViewColumnWidths: nextWidths }
+            : { ...state, columnOrder: nextOrder, columnWidths: nextWidths },
+        );
       }, 250);
       captureColumnStateRef.current = fn;
-      // Cancel any pending capture on unmount so we don't write state after the grid is gone.
+      // Cancel any pending capture on unmount or mode switch so we don't write state to the wrong mode.
       return () => fn.cancel();
-    }, [updateUIState]);
+    }, [updateUIState, isChartView]);
     const captureColumnState = useCallback((api: ColumnApi) => captureColumnStateRef.current?.(api), []);
 
     // Only capture genuine user gestures. Allowlisting (rather than excluding
@@ -299,7 +319,7 @@ export const ExperimentViewRunsTable = React.memo(
     // own applyColumnState from being persisted or causing a feedback loop.
     const handleColumnMoved = useCallback(
       (event: ColumnMovedEvent) => {
-        if (isComparingRuns || !event.columnApi) {
+        if (!supportsCustomColumns || !event.columnApi) {
           return;
         }
         if (event.source === 'uiColumnMoved' || event.source === 'uiColumnDragged') {
@@ -313,7 +333,8 @@ export const ExperimentViewRunsTable = React.memo(
           // The corrective applyColumnState re-fires with source 'api', which is ignored above, so
           // there's no recursion and the rejected order is never persisted.
           const currentOrder = event.columnApi.getColumnState().map((column) => column.colId);
-          const corrected = getReorderCorrection(currentOrder, LEADING_ANCHOR_COLUMN_IDS, allColumnsRef.current);
+          const leadingAnchorColumnIds = isChartView ? CHART_VIEW_LEADING_ANCHOR_COLUMN_IDS : LEADING_ANCHOR_COLUMN_IDS;
+          const corrected = getReorderCorrection(currentOrder, leadingAnchorColumnIds, allColumnsRef.current);
           if (corrected) {
             event.columnApi.applyColumnState({ state: corrected.map((colId) => ({ colId })), applyOrder: true });
             return;
@@ -321,50 +342,57 @@ export const ExperimentViewRunsTable = React.memo(
           captureColumnState(event.columnApi);
         }
       },
-      [captureColumnState, isComparingRuns],
+      [captureColumnState, supportsCustomColumns, isChartView],
     );
 
     const handleColumnResized = useCallback(
       (event: ColumnResizedEvent) => {
-        if (isComparingRuns || !event.columnApi || event.finished === false) {
+        if (!supportsCustomColumns || !event.columnApi || event.finished === false) {
           return;
         }
         if (event.source === 'uiColumnDragged' || event.source === 'uiColumnResized') {
           captureColumnState(event.columnApi);
         }
       },
-      [captureColumnState, isComparingRuns],
+      [captureColumnState, supportsCustomColumns],
     );
 
     // Read latest persisted layout without re-applying on every capture (which
     // would fight an in-progress drag and revert the user's move mid-gesture).
-    const columnLayoutRef = useRef({ columnOrder: uiState.columnOrder, columnWidths: uiState.columnWidths });
-    columnLayoutRef.current = { columnOrder: uiState.columnOrder, columnWidths: uiState.columnWidths };
+    const columnLayoutRef = useRef({ columnOrder: activeColumnOrder, columnWidths: activeColumnWidths });
+    columnLayoutRef.current = { columnOrder: activeColumnOrder, columnWidths: activeColumnWidths };
 
     // Apply persisted order + width only on grid-ready and when the column set
     // structurally changes — and only once the user has actually customized,
     // so the grid keeps its natural columnDefs order by default. Visibility
     // stays on the selectedColumns effect, so only order + width are applied.
     useEffect(() => {
-      if (!columnApi || isComparingRuns) {
+      if (!columnApi || !supportsCustomColumns) {
         return;
       }
-      const { columnOrder, columnWidths } = columnLayoutRef.current;
-      if (columnOrder.length === 0 && isEmpty(columnWidths)) {
+      const { columnOrder: persistedOrder, columnWidths: persistedWidths } = columnLayoutRef.current;
+      if (persistedOrder.length === 0 && isEmpty(persistedWidths)) {
         return;
       }
-      const state = prefsToColumnState(columnOrder, columnWidths);
+      const state = prefsToColumnState(persistedOrder, persistedWidths);
       if (state.length > 0) {
         columnApi.applyColumnState({ state, applyOrder: true });
       }
       // `allColumns` populates one tick after grid-ready; depending on it ensures
       // the persisted order is applied once colIds are known. It stays stable
       // across user drags, so this won't re-run and fight an in-progress gesture.
-    }, [columnApi, columnDefs, isComparingRuns, allColumns]);
+    }, [columnApi, columnDefs, supportsCustomColumns, isChartView, allColumns]);
+
+    // Auto-fit columns in Artifact view, or in Chart view when only the default
+    // Run Name column is visible with no custom width. Once the user adds or
+    // resizes columns in Chart view, respect explicit column widths and allow
+    // horizontal scrolling inside the sidebar.
+    const shouldSizeColumnsToFit =
+      isArtifactView || (isChartView && activeSelectedColumns.length === 0 && isEmpty(activeColumnWidths));
 
     const gridSizeHandler = useCallback(
       (api: GridApi) => {
-        if (api && isComparingRuns) {
+        if (api && shouldSizeColumnsToFit) {
           try {
             api.sizeColumnsToFit();
           } catch {
@@ -373,7 +401,7 @@ export const ExperimentViewRunsTable = React.memo(
           }
         }
       },
-      [isComparingRuns],
+      [shouldSizeColumnsToFit],
     );
 
     useEffect(() => {
@@ -424,15 +452,15 @@ export const ExperimentViewRunsTable = React.memo(
       if (!gridApi) {
         return;
       }
-      // Each time we switch to "compare runs" mode, we should
-      // maximize columns so "run name" column will take up all remaining space
+      // Selection feature is not supported in compare runs mode so we should deselect all
       if (isComparingRuns) {
-        // Selection feature is not supported in compare runs mode so we should deselect all
         gridApi.deselectAll();
+      }
+      if (shouldSizeColumnsToFit) {
         gridApi.sizeColumnsToFit();
       }
       gridApi.resetRowHeights();
-    }, [gridApi, isComparingRuns]);
+    }, [gridApi, isComparingRuns, shouldSizeColumnsToFit]);
 
     /**
      * Function used by ag-grid to calculate each row's height.
@@ -499,7 +527,8 @@ export const ExperimentViewRunsTable = React.memo(
         css={(theme) => ({
           display: 'grid',
           flex: 1,
-          gridTemplateColumns: displayPreviewSidebar ? '1fr auto' : '1fr',
+          minWidth: 0,
+          gridTemplateColumns: displayPreviewSidebar ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr)',
           borderTop: `1px solid ${theme.colors.border}`,
         })}
         className={isComparingRuns ? 'is-table-comparing-runs-mode' : undefined}
@@ -509,6 +538,7 @@ export const ExperimentViewRunsTable = React.memo(
             display: 'flex',
             flexDirection: 'column',
             position: 'relative',
+            minWidth: 0,
           }}
         >
           <div
