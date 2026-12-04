@@ -258,6 +258,22 @@ describe('ExperimentViewRuns column utils', () => {
     expect(metricsGroup).toBeDefined();
   });
 
+  test('does not pin columns left so horizontal scrolling spans all columns in table and chart views', () => {
+    const tableCols = getHookResult({
+      ...MOCK_HOOK_PARAMS,
+      isComparingRuns: false,
+      isChartView: false,
+    }) as unknown as ColDef[];
+    expect(tableCols.every((col) => !col.pinned)).toBe(true);
+
+    const chartCols = getHookResult({
+      ...MOCK_HOOK_PARAMS,
+      isComparingRuns: true,
+      isChartView: true,
+    }) as unknown as ColDef[];
+    expect(chartCols.every((col) => !col.pinned)).toBe(true);
+  });
+
   test('resets column state when switching between table and chart view', () => {
     const mockColumnApi = {
       setColumnVisible: jest.fn(),

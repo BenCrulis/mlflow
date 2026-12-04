@@ -6,7 +6,7 @@ import type {
   IsFullWidthRowParams,
   SuppressKeyboardEventParams,
 } from '@ag-grid-community/core';
-import { Spinner, useDesignSystemTheme } from '@databricks/design-system';
+import { Spinner } from '@databricks/design-system';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEqual } from 'lodash';
@@ -42,7 +42,6 @@ import {
 import type { RunDatasetWithTags } from '../../../types';
 import { AggregateMetricValueCell } from '../components/runs/cells/AggregateMetricValueCell';
 import { type RUNS_VISIBILITY_MODE } from '../models/ExperimentPageUIState';
-import { useMediaQuery } from '@databricks/web-shared/hooks';
 import { customMetricBehaviorDefs } from './customMetricBehaviorUtils';
 
 const cellClassIsOrderedBy = ({ colDef, context }: CellClassParams) => {
@@ -253,16 +252,11 @@ export const useRunsColumnDefinitions = ({
   expandRows,
   runsHiddenMode,
 }: UseRunsColumnDefinitionsParams) => {
-  const { theme } = useDesignSystemTheme();
-
   const cumulativeColumns = useCumulativeColumnKeys({
     metricKeyList,
     tagKeyList,
     paramKeyList,
   });
-
-  // Generate columns differently on super small viewport sizes
-  const usingCompactViewport = useMediaQuery(`(max-width: ${theme.responsive.breakpoints.sm}px)`);
 
   const columnSet = useMemo(() => {
     const columns: (ColDef | ColGroupDef)[] = [];
@@ -278,7 +272,6 @@ export const useRunsColumnDefinitions = ({
       cellClass: 'is-checkbox-cell',
       cellRenderer: 'RowActionsCellRenderer',
       cellRendererParams: { onTogglePin, onToggleVisibility },
-      pinned: usingCompactViewport ? undefined : 'left',
       minWidth: getActionsColumnWidth(isComparingRuns),
       width: getActionsColumnWidth(isComparingRuns),
       maxWidth: getActionsColumnWidth(isComparingRuns),
@@ -300,7 +293,6 @@ export const useRunsColumnDefinitions = ({
       headerName: ATTRIBUTE_COLUMN_LABELS.RUN_NAME,
       colId: isRunColumnDynamicSized ? undefined : TAGS_TO_COLUMNS_MAP[ATTRIBUTE_COLUMN_SORT_KEY.RUN_NAME],
       headerTooltip: ATTRIBUTE_COLUMN_SORT_KEY.RUN_NAME,
-      pinned: usingCompactViewport ? undefined : 'left',
       sortable: true,
       cellRenderer: 'RunNameCellRenderer',
       cellRendererParams: { onExpand, isComparingRuns },
@@ -330,7 +322,6 @@ export const useRunsColumnDefinitions = ({
       headerName: ATTRIBUTE_COLUMN_LABELS.DATE,
       colId: isChartView ? makeCanonicalSortKey(COLUMN_TYPES.ATTRIBUTES, ATTRIBUTE_COLUMN_LABELS.DATE) : undefined,
       headerTooltip: ATTRIBUTE_COLUMN_SORT_KEY.DATE,
-      pinned: usingCompactViewport || isChartView ? undefined : 'left',
       sortable: true,
       field: 'runDateAndNestInfo',
       cellRenderer: 'DateCellRenderer',
@@ -563,7 +554,6 @@ export const useRunsColumnDefinitions = ({
     isChartView,
     onDatasetSelected,
     expandRows,
-    usingCompactViewport,
   ]);
 
   const canonicalSortKeys = useMemo(
