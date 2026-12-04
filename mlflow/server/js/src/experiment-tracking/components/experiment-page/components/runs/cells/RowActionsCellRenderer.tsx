@@ -1,16 +1,12 @@
-import { PinIcon, PinFillIcon, useDesignSystemTheme, visuallyHidden, Tooltip } from '@databricks/design-system';
+import { useDesignSystemTheme } from '@databricks/design-system';
 import type { SuppressKeyboardEventParams } from '@ag-grid-community/core';
 
-// TODO: Import this icon from design system when added
-import { ReactComponent as VisibleFillIcon } from '../../../../../../common/static/icon-visible-fill.svg';
 import type { Theme } from '@emotion/react';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { FormattedMessage, defineMessages } from 'react-intl';
 import type { RunRowType } from '../../../utils/experimentPage.row-types';
 import { RunRowVisibilityControl } from '../../../utils/experimentPage.row-types';
-import { useUpdateExperimentViewUIState } from '../../../contexts/ExperimentPageUIStateContext';
 import type { RUNS_VISIBILITY_MODE } from '../../../models/ExperimentPageUIState';
-import { isRemainingRunsGroup } from '../../../utils/experimentPage.group-row-utils';
 import { RunVisibilityControlButton } from './RunVisibilityControlButton';
 import { useExperimentViewRunsTableHeaderContext } from '../ExperimentViewRunsTableHeaderContext';
 
@@ -37,28 +33,6 @@ const labels = {
       },
     }),
   },
-  pinning: {
-    groups: defineMessages({
-      unpin: {
-        defaultMessage: 'Unpin group',
-        description: 'A tooltip for the pin icon button in the runs table next to the pinned run group',
-      },
-      pin: {
-        defaultMessage: 'Pin group',
-        description: 'A tooltip for the pin icon button in the runs table next to the not pinned run group',
-      },
-    }),
-    runs: defineMessages({
-      unpin: {
-        defaultMessage: 'Unpin run',
-        description: 'A tooltip for the pin icon button in the runs table next to the pinned run',
-      },
-      pin: {
-        defaultMessage: 'Pin run',
-        description: 'A tooltip for the pin icon button in the runs table next to the not pinned run',
-      },
-    }),
-  },
 };
 
 export const RowActionsCellRenderer = React.memo(
@@ -69,15 +43,13 @@ export const RowActionsCellRenderer = React.memo(
     onTogglePin: (runUuid: string) => void;
     onToggleVisibility: (runUuidOrToggle: string | RUNS_VISIBILITY_MODE, runUuid?: string) => void;
   }) => {
-    const updateUIState = useUpdateExperimentViewUIState();
     const { theme } = useDesignSystemTheme();
     const { useGroupedValuesInCharts } = useExperimentViewRunsTableHeaderContext();
 
-    const { groupParentInfo, runDateAndNestInfo, visibilityControl } = props.data;
-    const { belongsToGroup } = runDateAndNestInfo || {};
+    const { groupParentInfo, visibilityControl } = props.data;
     const isGroupRow = Boolean(groupParentInfo);
     const isVisibilityButtonDisabled = visibilityControl === RunRowVisibilityControl.Disabled;
-    const { pinned, hidden } = props.value;
+    const { hidden } = props.value;
     const { runUuid, rowUuid } = props.data;
 
     // If a row is a run group, we use its rowUuid for setting visibility.
@@ -103,14 +75,6 @@ export const RowActionsCellRenderer = React.memo(
         ? labels.visibility.runs.unhide
         : labels.visibility.runs.hide;
 
-    const pinningMessageDescriptor = isGroupRow
-      ? pinned
-        ? labels.pinning.groups.unpin
-        : labels.pinning.groups.pin
-      : pinned
-        ? labels.pinning.runs.unpin
-        : labels.pinning.runs.pin;
-
     const isVisibilityButtonHidden = visibilityControl === RunRowVisibilityControl.Hidden;
 
     return (
@@ -128,49 +92,12 @@ export const RowActionsCellRenderer = React.memo(
             styles.showOnlyInCompareMode,
           ]}
         />
-        {((props.data.pinnable && runUuid) || groupParentInfo) && (
-          <Tooltip
-            componentId="mlflow.run.row_actions.pinning.tooltip"
-            delayDuration={0}
-            side="right"
-            // We have to force remount of the tooltip with every rerender, otherwise it will jump
-            // around when the row order changes.
-            key={Math.random()}
-            content={<FormattedMessage {...pinningMessageDescriptor} />}
-          >
-            <label css={styles.actionCheckbox(theme)} className="is-pin-toggle" data-testid="column-pin-toggle">
-              <span css={visuallyHidden}>
-                <FormattedMessage {...pinningMessageDescriptor} />
-              </span>
-              <input
-                type="checkbox"
-                checked={pinned}
-                onChange={() => {
-                  const uuidToPin = groupParentInfo ? props.data.rowUuid : runUuid;
-                  updateUIState((existingState) => {
-                    if (uuidToPin) {
-                      return {
-                        ...existingState,
-                        runsPinned: !existingState.runsPinned.includes(uuidToPin)
-                          ? [...existingState.runsPinned, uuidToPin]
-                          : existingState.runsPinned.filter((r) => r !== uuidToPin),
-                      };
-                    }
-                    return existingState;
-                  });
-                }}
-              />
-              {pinned ? <PinFillIcon /> : <PinIcon />}
-            </label>
-          </Tooltip>
-        )}
       </div>
     );
   },
   // eslint-disable-next-line react-component-name/react-component-name -- TODO(FEINF-4716)
   (prevProps, nextProps) =>
     prevProps.value.hidden === nextProps.value.hidden &&
-    prevProps.value.pinned === nextProps.value.pinned &&
     prevProps.data.visibilityControl === nextProps.data.visibilityControl &&
     prevProps.data.groupParentInfo?.allRunsHidden === nextProps.data.groupParentInfo?.allRunsHidden,
 );
@@ -195,7 +122,6 @@ export const RowActionsCellRendererSuppressKeyboardEvents = ({ event }: Suppress
 const styles = {
   actionsContainer: {
     display: 'flex',
-    gap: 18, // In design there's 20 px of gutter, it's minus 2 px due to pin icon's internal padding
   },
   showOnlyInCompareMode: {
     display: 'none',
@@ -211,13 +137,6 @@ const styles = {
       width: theme.general.iconFontSize,
       height: theme.general.iconFontSize,
       cursor: 'pointer',
-    },
-    // Styling for the pin button - it's transparent when unpinned and not hovered
-    '&.is-pin-toggle svg': {
-      color: 'transparent',
-      '.ag-row:hover &': {
-        color: theme.colors.grey500,
-      },
     },
     '& input:checked + span svg': {
       color: theme.colors.grey500,

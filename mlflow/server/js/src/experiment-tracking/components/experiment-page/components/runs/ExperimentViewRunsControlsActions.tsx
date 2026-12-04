@@ -1,4 +1,4 @@
-import { Button } from '@databricks/design-system';
+import { Button, PinFillIcon, PinIcon } from '@databricks/design-system';
 import type { Theme } from '@emotion/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -14,25 +14,34 @@ import type { RunInfoEntity } from '../../../../types';
 import { useDesignSystemTheme } from '@databricks/design-system';
 import { ExperimentViewRunsControlsActionsSelectTags } from './ExperimentViewRunsControlsActionsSelectTags';
 import { useRegisterSelectedIds } from '@mlflow/mlflow/src/assistant';
+import { useUpdateExperimentViewUIState } from '../../contexts/ExperimentPageUIStateContext';
 
 export type ExperimentViewRunsControlsActionsProps = {
   viewState: ExperimentPageViewState;
   searchFacetsState: ExperimentPageSearchFacetsState;
   runsData: ExperimentRunsSelectorResult;
   refreshRuns: () => void;
+  runsPinned?: string[];
 };
 
 const CompareRunsButtonWrapper: React.FC<React.PropsWithChildren<unknown>> = ({ children }) => <>{children}</>;
 
 export const ExperimentViewRunsControlsActions = React.memo(
   // eslint-disable-next-line react-component-name/react-component-name -- TODO(FEINF-4716)
-  ({ viewState, runsData, searchFacetsState, refreshRuns }: ExperimentViewRunsControlsActionsProps) => {
+  ({
+    viewState,
+    runsData,
+    searchFacetsState,
+    refreshRuns,
+    runsPinned = [],
+  }: ExperimentViewRunsControlsActionsProps) => {
     const { runsSelected } = viewState;
     const { runInfos, tagsList } = runsData;
     const { lifecycleFilter } = searchFacetsState;
 
     const navigate = useNavigate();
     const { theme } = useDesignSystemTheme();
+    const updateUIState = useUpdateExperimentViewUIState();
 
     // Register selected runs with the Assistant context
     useRegisterSelectedIds('selectedRunIds', runsSelected);
@@ -66,11 +75,35 @@ export const ExperimentViewRunsControlsActions = React.memo(
     const onCloseRestoreRunModal = useCallback(() => setShowRestoreRunModal(false), []);
     const onCloseRenameRunModal = useCallback(() => setShowRenameRunModal(false), []);
 
-    const selectedRunsCount = Object.values(viewState.runsSelected).filter(Boolean).length;
+    const selectedRunUuids = useMemo(
+      () =>
+        Object.entries(runsSelected)
+          .filter(([, selected]) => Boolean(selected))
+          .map(([uuid]) => uuid),
+      [runsSelected],
+    );
+    const selectedRunsCount = selectedRunUuids.length;
     const canRestoreRuns = selectedRunsCount > 0;
     const canRenameRuns = selectedRunsCount === 1;
     const canCompareRuns = selectedRunsCount > 1;
-    const showActionButtons = canCompareRuns || canRenameRuns || canRestoreRuns;
+    const allSelectedRunsPinned = selectedRunsCount > 0 && selectedRunUuids.every((uuid) => runsPinned.includes(uuid));
+
+    const togglePinSelectedRuns = useCallback(() => {
+      updateUIState((existingState) => {
+        if (allSelectedRunsPinned) {
+          return {
+            ...existingState,
+            runsPinned: existingState.runsPinned.filter((uuid) => !selectedRunUuids.includes(uuid)),
+          };
+        }
+        const pinnedSet = new Set(existingState.runsPinned);
+        const toAdd = selectedRunUuids.filter((uuid) => !pinnedSet.has(uuid));
+        return {
+          ...existingState,
+          runsPinned: [...existingState.runsPinned, ...toAdd],
+        };
+      });
+    }, [allSelectedRunsPinned, selectedRunUuids, updateUIState]);
 
     return (
       <>
@@ -127,6 +160,27 @@ export const ExperimentViewRunsControlsActions = React.memo(
               />
             </Button>
           </CompareRunsButtonWrapper>
+
+          <div css={styles.buttonSeparator} />
+          <Button
+            componentId="mlflow.experiment_page.runs_controls.pin_runs_button"
+            data-testid="runs-pin-button"
+            icon={allSelectedRunsPinned ? <PinFillIcon /> : <PinIcon />}
+            disabled={!canRestoreRuns}
+            onClick={togglePinSelectedRuns}
+          >
+            {allSelectedRunsPinned ? (
+              <FormattedMessage
+                defaultMessage="Unpin"
+                description="Label for the unpin runs button above the experiment runs table"
+              />
+            ) : (
+              <FormattedMessage
+                defaultMessage="Pin"
+                description="Label for the pin runs button above the experiment runs table"
+              />
+            )}
+          </Button>
 
           <div css={styles.buttonSeparator} />
           <ExperimentViewRunsControlsActionsSelectTags

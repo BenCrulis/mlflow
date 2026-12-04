@@ -121,6 +121,7 @@ export const ExperimentViewRunsControls = React.memo(
             searchFacetsState={searchFacetsState}
             viewState={viewState}
             refreshRuns={refreshRuns}
+            runsPinned={uiState.runsPinned}
           />
         )}
 

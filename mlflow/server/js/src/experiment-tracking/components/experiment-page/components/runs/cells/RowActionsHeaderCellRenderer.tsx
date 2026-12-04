@@ -127,7 +127,7 @@ const styles = {
     cursor: 'pointer',
     padding: '8px',
     // When visibility icon is next to the ag-grid checkbox, remove the bonus padding
-    '.ag-checkbox:not(.ag-hidden) + &': { padding: '0 1px' },
+    '.ag-checkbox:not(.ag-hidden) + &': { padding: 0 },
     svg: {
       width: theme.general.iconFontSize,
       height: theme.general.iconFontSize,

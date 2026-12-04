@@ -16,6 +16,8 @@ import { ExperimentViewRunsControlsActions } from './ExperimentViewRunsControlsA
 import type { ExperimentPageSearchFacetsState } from '../../models/ExperimentPageSearchFacetsState';
 import { createExperimentPageSearchFacetsState } from '../../models/ExperimentPageSearchFacetsState';
 import { DesignSystemProvider } from '@databricks/design-system';
+import { ExperimentPageUIStateContextProvider } from '../../contexts/ExperimentPageUIStateContext';
+import { createExperimentPageUIState } from '../../models/ExperimentPageUIState';
 
 const MOCK_EXPERIMENT = EXPERIMENT_RUNS_MOCK_STORE.entities.experimentsById['123456789'];
 
@@ -25,7 +27,10 @@ const MOCK_RUNS_DATA = experimentRunsSelector(EXPERIMENT_RUNS_MOCK_STORE, {
 
 const DEFAULT_VIEW_STATE = new ExperimentPageViewState();
 
-const doMock = (additionalProps: Partial<ExperimentViewRunsControlsActionsProps> = {}) => {
+const doMock = (
+  additionalProps: Partial<ExperimentViewRunsControlsActionsProps> = {},
+  setUIState: jest.Mock = jest.fn(),
+) => {
   const mockUpdateSearchFacets = jest.fn();
   let currentState: any;
 
@@ -52,7 +57,9 @@ const doMock = (additionalProps: Partial<ExperimentViewRunsControlsActionsProps>
         <DesignSystemProvider>
           <MemoryRouter>
             <IntlProvider locale="en">
-              <ExperimentViewRunsControlsActions {...props} />
+              <ExperimentPageUIStateContextProvider setUIState={setUIState}>
+                <ExperimentViewRunsControlsActions {...props} />
+              </ExperimentPageUIStateContextProvider>
             </IntlProvider>
           </MemoryRouter>
         </DesignSystemProvider>
@@ -63,6 +70,7 @@ const doMock = (additionalProps: Partial<ExperimentViewRunsControlsActionsProps>
     wrapper: mountWithIntl(<Component />),
     mockUpdateSearchFacets,
     getCurrentState,
+    setUIState,
   };
 };
 
@@ -156,5 +164,58 @@ describe('ExperimentViewRunsControlsFilters', () => {
 
     const deleteButton = wrapper.find("button[data-testid='run-rename-button']");
     expect(deleteButton.getDOMNode().getAttribute('disabled')).not.toBeNull();
+  });
+
+  test('should pin and unpin selected runs via the Pin button', () => {
+    const setUIState = jest.fn();
+    const { wrapper } = doMock(
+      {
+        viewState: {
+          runsSelected: { '123': true, '321': true },
+          hiddenChildRunsSelected: {},
+          columnSelectorVisible: false,
+          previewPaneVisible: false,
+          artifactViewState: {},
+        },
+        runsPinned: ['123'],
+      },
+      setUIState,
+    );
+
+    const pinButton = wrapper.find("button[data-testid='runs-pin-button']");
+    expect(pinButton.text()).toContain('Pin');
+    pinButton.simulate('click');
+
+    expect(setUIState).toHaveBeenCalledTimes(1);
+    const pinnedState = (setUIState.mock.calls[0][0] as any)({
+      ...createExperimentPageUIState(),
+      runsPinned: ['123'],
+    });
+    expect(pinnedState.runsPinned).toEqual(['123', '321']);
+
+    const setUIStateUnpin = jest.fn();
+    const { wrapper: unpinWrapper } = doMock(
+      {
+        viewState: {
+          runsSelected: { '123': true, '321': true },
+          hiddenChildRunsSelected: {},
+          columnSelectorVisible: false,
+          previewPaneVisible: false,
+          artifactViewState: {},
+        },
+        runsPinned: ['123', '321'],
+      },
+      setUIStateUnpin,
+    );
+
+    const unpinButton = unpinWrapper.find("button[data-testid='runs-pin-button']");
+    expect(unpinButton.text()).toContain('Unpin');
+    unpinButton.simulate('click');
+
+    const unpinnedState = (setUIStateUnpin.mock.calls[0][0] as any)({
+      ...createExperimentPageUIState(),
+      runsPinned: ['123', '321', '999'],
+    });
+    expect(unpinnedState.runsPinned).toEqual(['999']);
   });
 });

@@ -52,8 +52,8 @@ export const ColumnHeaderCell = ({
           display: 'flex',
           alignItems: 'center',
           overflow: 'hidden',
-          paddingLeft: theme.spacing.xs + theme.spacing.sm,
-          paddingRight: theme.spacing.xs + theme.spacing.sm,
+          paddingLeft: theme.spacing.sm,
+          paddingRight: theme.spacing.sm,
           gap: theme.spacing.sm,
           svg: {
             color: theme.colors.textSecondary,

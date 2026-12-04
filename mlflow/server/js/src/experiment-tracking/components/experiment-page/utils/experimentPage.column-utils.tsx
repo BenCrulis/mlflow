@@ -56,8 +56,8 @@ const RUN_NAME_COLUMN_WIDTH = 190;
 /**
  * Width for "run actions" column.
  */
-const BASE_RUN_ACTIONS_COLUMN_WIDTH = 105;
-const VISIBILITY_TOGGLE_WIDTH = 32;
+const BASE_RUN_ACTIONS_COLUMN_WIDTH = 58;
+const VISIBILITY_TOGGLE_WIDTH = 22;
 
 /**
  * Calculates width for "actions" column. "compactMode" should be set to true
@@ -297,7 +297,9 @@ export const useRunsColumnDefinitions = ({
       cellRenderer: 'RunNameCellRenderer',
       cellRendererParams: { onExpand, isComparingRuns },
       equals: (runA: RunRowType, runB: RunRowType) =>
-        runA?.rowUuid === runB?.rowUuid && runA?.groupParentInfo?.expanderOpen === runB?.groupParentInfo?.expanderOpen,
+        runA?.rowUuid === runB?.rowUuid &&
+        runA?.pinned === runB?.pinned &&
+        runA?.groupParentInfo?.expanderOpen === runB?.groupParentInfo?.expanderOpen,
       headerComponentParams: {
         canonicalSortKey: ATTRIBUTE_COLUMN_SORT_KEY.RUN_NAME,
       },

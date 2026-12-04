@@ -723,6 +723,8 @@ const styles = {
           // lineHeight: `min(var(--ag-line-height, ${ROW_HEIGHT - 2}px), ${ROW_HEIGHT - 2}px)`,
           display: 'flex',
           overflow: 'hidden',
+          paddingLeft: 8,
+          paddingRight: 8,
           '& > .ag-cell-wrapper': {
             overflow: 'hidden',
           },
@@ -737,7 +739,9 @@ const styles = {
 
         '.ag-header-cell .ag-checkbox': usingCustomHeaderComponent
           ? {
-              padding: '0 7px',
+              paddingLeft: 7,
+              paddingRight: 0,
+              marginRight: 8,
               borderLeft: '1px solid transparent', // to match it with the cell sizing
             }
           : undefined,
@@ -794,6 +798,7 @@ const styles = {
           display: 'flex',
           alignItems: 'center',
           paddingLeft: 7, // will end up in 8px due to 1px of transparent border on the left
+          paddingRight: 7,
           '.is-multiline-cell .ag-cell-value': {
             height: '100%',
           },
@@ -809,9 +814,9 @@ const styles = {
           '--ag-checkbox-background-color': gridColors.headerBackground,
         },
 
-        // Distance from the checkbox to other icons (pin, visibility etc.)
+        // Distance from the checkbox to the visibility toggle icon
         '.ag-cell-wrapper .ag-selection-checkbox': {
-          marginRight: 20,
+          marginRight: 8,
         },
 
         // Header and cell checkboxes will get same colors from the palette

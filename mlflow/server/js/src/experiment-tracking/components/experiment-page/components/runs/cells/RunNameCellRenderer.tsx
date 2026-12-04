@@ -1,5 +1,5 @@
 import type { ICellRendererParams } from '@ag-grid-community/core';
-import { Button, MinusSquareIcon, PlusSquareIcon, useDesignSystemTheme } from '@databricks/design-system';
+import { Button, MinusSquareIcon, PinFillIcon, PlusSquareIcon, useDesignSystemTheme } from '@databricks/design-system';
 import type { Theme } from '@emotion/react';
 import React, { useMemo } from 'react';
 import { Link } from '../../../../../../common/utils/RoutingUtils';
@@ -30,7 +30,7 @@ export const RunNameCellRenderer = React.memo((props: RunNameCellRendererProps) 
     return <GroupParentCellRenderer {...props} />;
   }
   const { onExpand, data } = props;
-  const { runName, experimentId, runUuid, runDateAndNestInfo, hidden } = data;
+  const { runName, experimentId, runUuid, runDateAndNestInfo, hidden, pinned } = data;
 
   // If we are not rendering a group, assert existence of necessary fields
   invariant(experimentId, 'experimentId should be set for run rows');
@@ -86,6 +86,12 @@ export const RunNameCellRenderer = React.memo((props: RunNameCellRendererProps) 
         >
           <span css={styles.runName}>{runName}</span>
         </Link>
+        {pinned && (
+          <PinFillIcon
+            data-testid="run-name-pinned-icon"
+            css={{ color: theme.colors.textSecondary, flexShrink: 0, fontSize: 12 }}
+          />
+        )}
       </div>
     </div>
   );
